@@ -1,0 +1,56 @@
+# air.toml configuration file
+# Docs: https://github.com/cosmtrek/air
+
+root = "."
+tmp_dir = "tmp"
+
+[build]
+# Comando para buildar
+cmd = "go build -o ./tmp/main ./cmd/api/main.go"
+
+# Binário gerado
+bin = "tmp/main"
+
+# Delay antes de rebuildar (ms)
+delay = 1000
+
+# Diretórios/arquivos para ignorar
+exclude_dir = ["assets", "tmp", "vendor", "migrations", ".git", "bin"]
+exclude_file = []
+
+# Extensões para monitorar
+include_ext = ["go", "html", "tmpl"]
+
+# Ignora arquivos de teste
+exclude_regex = ["_test\\.go"]
+
+# Mata processo anterior antes de rebuildar
+kill_delay = "500ms"
+
+# Envia SIGINT em vez de SIGKILL
+send_interrupt = true
+
+# Para na primeira erro
+stop_on_error = true
+
+[log]
+# Mostra apenas logs da aplicação
+main_only = false
+
+# Adiciona timestamp nos logs
+time = true
+
+[color]
+# Cores nos logs
+main = "magenta"
+watcher = "cyan"
+build = "yellow"
+runner = "green"
+
+[misc]
+# Limpa terminal ao rebuildar
+clean_on_exit = true
+
+[screen]
+# Limpa tela ao rebuildar
+clear_on_rebuild = true
