@@ -1,5 +1,18 @@
 .PHONY: help dev build test lint migrate-up migrate-down docker-up docker-down
 
+# Variáveis
+BINARY_NAME=api
+MAIN_PATH=./cmd/api/main.go
+BIN_DIR=./bin
+
+# Database connection string (sem aspas aqui, vamos adicionar nos comandos)
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=postgres
+DB_PASSWORD=postgres
+DB_NAME=investment_tracker
+DB_SSLMODE=disable
+
 help: ## Shows this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}'
 
@@ -39,20 +52,19 @@ migrate-create: ## 📝 Creates new migration (usage: make migrate-create NAME=c
 	@echo "✅ Migration created in migrations/"
 migrate-up:
 	@echo "🚀 Applying migrations..."
-	goose -dir migrations postgres "user=postgres password=postgres dbname=investment_tracker sslmode=disable" up
+	goose -dir migrations postgres "host=$(DB_HOST) port=$(DB_PORT) user=$(DB_USER) password=$(DB_PASSWORD) dbname=$(DB_NAME) sslmode=$(DB_SSLMODE)" up
 	@echo "✅ Migrations applied"
 
 migrate-down:
 	@echo "⬇️  Reverting migration..."
-	goose -dir migrations postgres $(DB_URL) down
+	goose -dir migrations postgres "host=$(DB_HOST) port=$(DB_PORT) user=$(DB_USER) password=$(DB_PASSWORD) dbname=$(DB_NAME) sslmode=$(DB_SSLMODE)" down
 	@echo "✅ Migration reverted"
 
 migrate-status:
-	goose -dir migrations postgres $(DB_URL) status
-
+	goose -dir migrations postgres "host=$(DB_HOST) port=$(DB_PORT) user=$(DB_USER) password=$(DB_PASSWORD) dbname=$(DB_NAME) sslmode=$(DB_SSLMODE)" status
 migrate-reset:
 	@echo "🔄 Resetting migrations..."
-	goose -dir migrations postgres $(DB_URL) reset
+	goose -dir migrations postgres "host=$(DB_HOST) port=$(DB_PORT) user=$(DB_USER) password=$(DB_PASSWORD) dbname=$(DB_NAME) sslmode=$(DB_SSLMODE)" reset
 	@echo "✅ Migrations reset completed"
 
 docker-up:

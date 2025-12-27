@@ -9,12 +9,19 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/requestid"
 
 	"investment-tracker-br/internal/api/handlers"
+	"investment-tracker-br/internal/repository"
 	"investment-tracker-br/pkg/logger"
 )
 
 type Server struct {
 	app    *fiber.App
 	logger *logger.Logger
+	repos  *Repositories
+}
+
+type Repositories struct {
+	Asset repository.AssetRepository
+	// Adicionar outros repositories aqui conforme criar
 }
 
 func NewServer(log *logger.Logger) *Server {
@@ -38,7 +45,7 @@ func NewServer(log *logger.Logger) *Server {
 		start := time.Now()
 		err := c.Next()
 		duration := time.Since(start)
-
+		
 		log.Info(
 			"%s %s - %d - %s",
 			c.Method(),
@@ -46,14 +53,20 @@ func NewServer(log *logger.Logger) *Server {
 			c.Response().StatusCode(),
 			duration,
 		)
-
+		
 		return err
 	})
 
 	return &Server{
 		app:    app,
 		logger: log,
+		repos:  &Repositories{},
 	}
+}
+
+// SetRepositories configura os repositories
+func (s *Server) SetRepositories(repos *Repositories) {
+	s.repos = repos
 }
 
 func (s *Server) SetupRoutes() {
@@ -65,18 +78,29 @@ func (s *Server) SetupRoutes() {
 
 	// API v1
 	v1 := s.app.Group("/api/v1")
-
-	// Placeholder para futuras rotas
+	
+	// Root endpoint
 	v1.Get("/", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
 			"message": "Investment Tracker BR API v1",
 			"endpoints": fiber.Map{
-				"health":    "/health",
-				"readiness": "/health/ready",
-				"liveness":  "/health/live",
+				"health":     "/health",
+				"readiness":  "/health/ready",
+				"liveness":   "/health/live",
+				"assets":     "/api/v1/assets",
 			},
 		})
 	})
+
+	// Assets routes (só se repository estiver configurado)
+	if s.repos.Asset != nil {
+		assetHandler := handlers.NewAssetHandler(s.repos.Asset)
+		assets := v1.Group("/assets")
+		assets.Get("/", assetHandler.GetAll)              // Listar todos
+		assets.Get("/:ticker", assetHandler.GetByTicker)  // Buscar por ticker
+		assets.Get("/type/:type", assetHandler.GetByType) // Buscar por tipo
+		// Nota: Assets são criados automaticamente ao buscar cotações
+	}
 
 	// 404 handler
 	s.app.Use(func(c *fiber.Ctx) error {

@@ -5,9 +5,12 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"investment-tracker-br/config"
 	"investment-tracker-br/internal/api"
+	"investment-tracker-br/internal/repository/postgres"
+	"investment-tracker-br/pkg/cache"
 	"investment-tracker-br/pkg/logger"
 )
 
@@ -23,8 +26,48 @@ func main() {
 	log.Info("🔧 Starting Investment Tracker BR")
 	log.Info("📝 Environment: %s", cfg.Server.Env)
 
-	// Criar servidor
+	// Conectar PostgreSQL
+	dbConfig := postgres.Config{
+		Host:            cfg.Database.Host,
+		Port:            cfg.Database.Port,
+		User:            cfg.Database.User,
+		Password:        cfg.Database.Password,
+		DBName:          cfg.Database.DBName,
+		SSLMode:         cfg.Database.SSLMode,
+		MaxConns:        cfg.Database.MaxConns,
+		MinConns:        cfg.Database.MinConns,
+		MaxConnLifetime: cfg.Database.MaxConnLifetime,
+		MaxConnIdleTime: cfg.Database.MaxConnIdleTime,
+	}
+
+	db, err := postgres.New(dbConfig, log)
+	if err != nil {
+		log.Fatal("Failed to connect to database: %v", err)
+	}
+	defer db.Close()
+
+	// Conectar Redis
+	redisConfig := cache.Config{
+		Host:     cfg.Redis.Host,
+		Port:     cfg.Redis.Port,
+		Password: cfg.Redis.Password,
+		DB:       cfg.Redis.DB,
+	}
+
+	redis, err := cache.New(redisConfig, log)
+	if err != nil {
+		log.Fatal("Failed to connect to Redis: %v", err)
+	}
+	defer redis.Close()
+
+	// Criar repositories
+	assetRepo := postgres.NewAssetRepository(db)
+
+	// Criar servidor e injetar repositories
 	server := api.NewServer(log)
+	server.SetRepositories(&api.Repositories{
+		Asset: assetRepo,
+	})
 	server.SetupRoutes()
 
 	// Canal para graceful shutdown
@@ -48,7 +91,7 @@ func main() {
 	log.Info("Received shutdown signal")
 
 	// Graceful shutdown
-	ctx, cancel := context.WithTimeout(context.Background(), cfg.Server.WriteTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	if err := server.Shutdown(); err != nil {
