@@ -9,7 +9,9 @@ import (
 
 	"investment-tracker-br/config"
 	"investment-tracker-br/internal/api"
+	"investment-tracker-br/internal/integration/brapi"
 	"investment-tracker-br/internal/repository/postgres"
+	"investment-tracker-br/internal/service"
 	"investment-tracker-br/pkg/cache"
 	"investment-tracker-br/pkg/logger"
 )
@@ -62,11 +64,22 @@ func main() {
 
 	// Criar repositories
 	assetRepo := postgres.NewAssetRepository(db)
+	quoteRepo := postgres.NewQuoteRepository(db)
 
-	// Criar servidor e injetar repositories
+	// Criar client brapi
+	brapiClient := brapi.New(cfg.API.BrapiKey, log)
+
+	// Criar services
+	quoteService := service.NewQuoteService(brapiClient, assetRepo, quoteRepo, redis, log)
+
+	// Criar servidor e injetar dependencies
 	server := api.NewServer(log)
 	server.SetRepositories(&api.Repositories{
 		Asset: assetRepo,
+		Quote: quoteRepo,
+	})
+	server.SetServices(&api.Services{
+		Quote: quoteService,
 	})
 	server.SetupRoutes()
 

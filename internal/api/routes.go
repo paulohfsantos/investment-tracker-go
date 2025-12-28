@@ -10,18 +10,25 @@ import (
 
 	"investment-tracker-br/internal/api/handlers"
 	"investment-tracker-br/internal/repository"
+	"investment-tracker-br/internal/service"
 	"investment-tracker-br/pkg/logger"
 )
 
 type Server struct {
-	app    *fiber.App
-	logger *logger.Logger
-	repos  *Repositories
+	app      *fiber.App
+	logger   *logger.Logger
+	repos    *Repositories
+	services *Services
 }
 
 type Repositories struct {
 	Asset repository.AssetRepository
-	// Adicionar outros repositories aqui conforme criar
+	Quote repository.QuoteRepository
+	// Adicionar outros repositories conforme criar
+}
+
+type Services struct {
+	Quote *service.QuoteService
 }
 
 func NewServer(log *logger.Logger) *Server {
@@ -58,15 +65,21 @@ func NewServer(log *logger.Logger) *Server {
 	})
 
 	return &Server{
-		app:    app,
-		logger: log,
-		repos:  &Repositories{},
+		app:      app,
+		logger:   log,
+		repos:    &Repositories{},
+		services: &Services{},
 	}
 }
 
 // SetRepositories configura os repositories
 func (s *Server) SetRepositories(repos *Repositories) {
 	s.repos = repos
+}
+
+// SetServices configura os services
+func (s *Server) SetServices(services *Services) {
+	s.services = services
 }
 
 func (s *Server) SetupRoutes() {
@@ -100,6 +113,16 @@ func (s *Server) SetupRoutes() {
 		assets.Get("/:ticker", assetHandler.GetByTicker)  // Buscar por ticker
 		assets.Get("/type/:type", assetHandler.GetByType) // Buscar por tipo
 		// Nota: Assets são criados automaticamente ao buscar cotações
+	}
+
+	// Quotes routes (principais endpoints!)
+	// Quotes routes (principais endpoints!)
+	if s.services.Quote != nil {
+		quoteHandler := handlers.NewQuoteHandler(s.services.Quote)
+		quotes := v1.Group("/quotes")
+		quotes.Get("/:ticker", quoteHandler.GetQuote)            // Buscar cotação
+		quotes.Get("/", quoteHandler.GetMultipleQuotes)          // Buscar múltiplas
+		quotes.Get("/:ticker/history", quoteHandler.GetHistory)  // Histórico
 	}
 
 	// 404 handler
